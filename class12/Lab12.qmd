@@ -1,0 +1,251 @@
+---
+title: "Lab12"
+author: "Yushi Li"
+format: pdf
+---
+
+## Background
+
+The data for this hands-on session comes from a published RNA-seq experiment where airway smooth muscle cells were treated with dexamethasone, a synthetic glucocorticoid steroid with anti-inflammatory effects (Himes et al. 2014).
+
+
+## Bioconductor setup
+
+```{r}
+# install.packages("BiocManager")
+# BiocManager::install("DESeq2")
+
+library(BiocManager)
+library(DESeq2)
+```
+
+## Importing countData and colData
+
+```{r}
+counts <- read.csv("airway_scaledcounts.csv", row.names=1)
+metadata <-  read.csv("airway_metadata.csv")
+
+head(counts)
+head(metadata)
+```
+
+Q1. How many genes are in this dataset? 
+```{r}
+nrow(counts)
+```
+
+
+Q2. How many total samples are there? Out of those, how many ‘control’ cell lines do we have?
+```{r}
+nrow(metadata)
+sum(metadata$dex == "control")
+table(metadata$dex)
+```
+
+
+## Analysis
+
+Our control samples are SRR1039508, SRR1039512, SRR1039516, and SRR1039520.
+
+Let's just extract out our control samples and then a separate one with just the treatment as dataframes.
+
+```{r}
+control.index <- metadata$dex == "control"
+control.meta <- metadata[control.index,]
+control.counts <- counts[, control.index]
+head(control.counts)
+
+treated.index <- metadata$dex == "treated"
+treated.meta <- metadata[treated.index,]
+treated.counts <- counts[, treated.index,]
+head(treated.counts)
+```
+
+Q3. How would you make the above code in either approach more robust? Is there a function that could help here? 
+rowSums() and rowMeans().
+
+
+Q4. Follow the same procedure for the treated samples (i.e. calculate the mean per gene across drug treated samples and assign to a labeled vector called treated.mean) (see below code chunk)
+
+Q5.(see plots) 
+
+A simple analysis of mean of each gene:
+```{r}
+control.counts.mean <- rowMeans(control.counts)
+treated.counts.mean <- rowMeans(treated.counts)
+head(control.counts.mean)
+head(treated.counts.mean)
+
+meancounts <- data.frame(control.counts.mean, treated.counts.mean)
+head(meancounts)
+
+plot(meancounts)
+```
+
+Q6. Try plotting both axes on a log scale. What is the argument to plot() that allows you to do this?
+scale_x_log() and scale_y_log().
+
+Q7. What is the purpose of the arr.ind argument in the which() function call above? Why would we then take the first column of the output and need to call the unique() function?
+arr.ind determines whether array indices be returned when x is an array. Anything other than a single true value is treated as false. It will clause which() to return both the row and column indices (i.e. positions) where there are TRUE values. In this case this will tell us which genes (rows) and samples (columns) have zero counts. We are going to ignore any genes that have zero counts in any sample so we just focus on the row answer. Calling unique() will ensure we don’t count any row twice if it has zero entries in both samples.
+
+```{r}
+library(ggplot2)
+
+ggplot(meancounts) +
+  aes(control.counts.mean, treated.counts.mean) +
+  geom_point(alpha = 0.2)
+
+# let's put them in log scale
+ggplot(meancounts) +
+  aes(control.counts.mean, treated.counts.mean) +
+  geom_point(alpha = 0.2) +
+  scale_x_log10() +
+  scale_y_log10()
+
+# now with base R
+plot(meancounts, log = "xy")
+```
+
+We often use the concept of "fold-change" this is just the log fraction of treated/control
+
+```{r}
+log2(20/20)
+log2(40/20)
+log2(5/10)
+log2(2.5/10)
+
+meancounts$log2fc <- log2(meancounts$treated.counts.mean/meancounts$control.counts.mean)
+head(meancounts)
+```
+
+But now we have some "Not a Number" ("NaN") and "inf" in the output. These are all due to having 0 counts for some genes.
+One way to solve this is to add a "pseudocount" of 1.
+Alternatively, we can also just remove the genes because we can't really analyze them anyway due to having no data.
+
+```{r}
+keep <- rowSums(meancounts[,1:2]) > 10
+mycounts <- meancounts[keep,]
+```
+
+Q. How many genes do we have left after this filter?
+```{r}
+nrow(mycounts)
+```
+
+
+Q. How many genes are "upregulated" with log2fc >= 2?
+```{r}
+sum(mycounts$log2fc >= 2)
+```
+
+Q8. Using the up.ind vector above can you determine how many up regulated genes we have at the greater than 2 fc level? 
+```{r}
+up.ind <- mycounts$log2fc > 2
+down.ind <- mycounts$log2fc < (-2)
+sum(up.ind)
+sum(down.ind)
+```
+
+
+Q9. Using the down.ind vector above can you determine how many down regulated genes we have at the greater than 2 fc level? 
+```{r}
+sum(down.ind)
+```
+
+
+
+Q10. Do you trust these results? Why or why not?
+No, because these results are not taking into account p adjusted values.
+
+
+
+## DESeq analysis
+
+Let's do this gene expression analysis properly and include some stats
+
+```{r, message=F}
+library(DESeq2)
+```
+
+In order to use DESeq2, we have to make sure our input dataframe is formatted perfectly.
+
+We need to supply 3 thing in a very specific data structure:
+1. countData  (our counts)
+2. colData    (metadata)
+3. design     (experimental design - what to compare?)
+
+By convention, we usually call the dataset "dds" for "DESeq data set".
+
+```{r}
+dds <- DESeqDataSetFromMatrix(countData = counts, colData = metadata, design = ~dex)
+dds.DESeq <- DESeq(dds)
+```
+
+```{r}
+dds.res <- results(dds.DESeq)
+dds.res
+write.csv(dds.res, "my_DESeq_results.csv")
+```
+
+
+## Summary results figure
+
+A common summary figure for all DESeq2 analysis combines log2 fold changes with padj in a volcano plot
+```{r}
+ggplot(dds.res) +
+  aes(log2FoldChange, -log(padj)) +
+  geom_point() +
+  geom_vline(xintercept = c(2, -2), col="red", alpha=0.5) +
+  geom_hline(yintercept = -log(0.05), col="red", alpha=0.5)
+```
+
+Now let's set up some color vectors
+```{r}
+mycol <- rep("grey", nrow(dds.res))
+mycol[dds.res$log2FoldChange >= 2 & dds.res$padj <= 0.05] <- "salmon"
+mycol[dds.res$log2FoldChange <= -2 & dds.res$padj <= 0.05] <- "skyblue"
+```
+
+```{r}
+ggplot(dds.res) +
+  aes(log2FoldChange, -log(padj)) +
+  geom_point(col=mycol) +
+  geom_vline(xintercept = c(2, -2), col="red", alpha=0.5) +
+  geom_hline(yintercept = -log(0.05), col="red", alpha=0.5)
+```
+
+## Adding annotation data
+
+```{r}
+# BiocManager::install("AnnotationDbi")
+# BiocManager::install("org.Hs.eg.db")
+library(AnnotationDbi)
+library(org.Hs.eg.db)
+```
+
+```{r}
+columns(org.Hs.eg.db)
+
+dds.res$symbol <- mapIds(org.Hs.eg.db,
+       keys = rownames(dds.res), # current IDs
+       keytype = "ENSEMBL",      # current ID format
+       column = "SYMBOL",        # the new format we want to map to
+       mutiVals = "first")
+
+dds.res$genename <- mapIds(org.Hs.eg.db,
+       keys = rownames(dds.res), # current IDs
+       keytype = "ENSEMBL",      # current ID format
+       column = "GENENAME",        # the new format we want to map to
+       mutiVals = "first")
+
+dds.res$entrez <- mapIds(org.Hs.eg.db,
+       keys = rownames(dds.res), # current IDs
+       keytype = "ENSEMBL",      # current ID format
+       column = "ENTREZID",        # the new format we want to map to
+       mutiVals = "first")
+
+head(dds.res$genename)
+head(dds.res$entrez)
+head(dds.res)
+```
+

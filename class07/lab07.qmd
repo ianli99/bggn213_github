@@ -1,0 +1,185 @@
+---
+title: "Lab07"
+author: "Yushi Li"
+format: pdf
+---
+
+## Background
+
+Today we will explore some unsupervised machine learning methods that are very popular in bioinformatics, including clustering and dimensionality reduction methods.
+
+
+## K-means clustering
+
+The main function in "base R" for K-means is called 'kmeans()'.
+
+First, let's make up some data to cluster where we know what the answer should be. We can use 'rnorm()' function.
+```{r}
+hist(rnorm(n=10000, sd = 1))
+hist(rnorm(n=10000, mean = 3))
+hist(rnorm(n=10000, sd = 100))
+```
+
+Q. Return 30 numbers centered at +3 and another 30 centered at -3.
+```{r}
+hist(rnorm(30, mean = 3))
+hist(rnorm(30, mean = -3))
+hist(c(rnorm(30, mean = 3), rnorm(30, mean = -3)))
+x <- c(rnorm(30, mean = 3), rnorm(30, mean = -3))
+y <- rev(x)
+z <- cbind(x, y)
+z
+z1 <- rbind(x,y)
+z1
+plot(z)
+```
+
+Now we try a K-mean on z
+```{r}
+k <- kmeans(z, 2)
+k
+```
+
+Q. How do you get at the main clustering result (i.e. the "clustering vector" a.k.a. "membership vector")
+```{r}
+k$cluster
+k$centers
+```
+
+Q. Make a results figure showing our data colored by cluster membership. Bonus point: add the cluster centers in a different color
+```{r}
+plot(z, col=k$cluster)
+points(k$centers, col="blue", pch=15, cex=2)
+```
+
+Q. Run Kmeans and cluster into 4
+```{r}
+k4 <- kmeans(z, 4)
+k4
+plot(z, col=k4$cluster)
+points(k4$centers, col="blue", pch=15, cex=2)
+```
+
+Q. Run kmeans with different values of 'centers' between 1 and 10.
+
+```{r}
+ans <- NULL
+for(i in 1:10){
+  cat(i,"\n")
+  k <- kmeans(z, centers = i)
+  plot(z, col=kmeans(z, centers = i)$cluster)
+  points(kmeans(z, centers = i)$centers, col="blue", pch=15, cex=2)
+  ans <- c(ans,k$tot.withinss)
+}
+# elbow plot of ans:
+plot(ans, type="o")
+# The accuracy gets significantly better when going from 1 center to 2 centers, but minimal improvement after 2 centers.
+```
+
+## Hierarchical Clustering
+
+The main function for hierarchical clustering is base R is 'hclust()'.
+
+This function does not take our "raw" data for clustering. Rather, you must provide it with a "distance matrix".
+
+```{r}
+#Calculating distances
+d <- dist(z) #Calculates the Euclidean distance.
+hc <- hclust(d)
+hc
+plot(hc)
+abline(h=8, col="red")
+# notice the height indicates how different the clusters are at each level.
+```
+
+We can "cut" our dendrogram tree at a given height to yield groupings (i.e. clusters). In R we do this w/ the 'cutree()' function
+```{r}
+cutree(hc, h=8)
+```
+
+We can also run 'cutree()' with 'k=2' instead of a given 'h=' height value.
+```{r}
+grps <- cutree(hc, k=2) #the input "k" specifies the desired number of groups
+grps
+```
+
+Q. Make a results figure of data 'z' colored by our hierarchical clusters
+```{r}
+plot(z, col=grps)
+```
+
+## PCA analysis of UK food data
+Here we play w/ PCA analysis using a funny dataset to show that Northern Irelanders are not like the Brits.
+###Import data
+```{r}
+url <- "https://tinyurl.com/UK-foods"
+x <- read.csv(url, row.names = 1) # turn the 1st column into row names
+```
+
+Q1. How many rows and columns are in x?
+```{r}
+nrow(x)
+ncol(x)
+rownames(x)
+colnames(x)
+head(x,6)
+dim(x)
+```
+
+Q2. Which approach to solving the "row-names problem" mentioned above do you prefer and why?
+It is better to define the first column as row names because that prevents future alterations from accidentally deleting them.
+
+```{r}
+barplot(as.matrix(x), beside = T, col=rainbow(nrow(x)))
+barplot(as.matrix(x), beside = F, col=rainbow(nrow(x)))
+```
+
+Make aplot that is somewhat "useful" for differentiating different countries
+```{r}
+pairs(x, col=rainbow(nrow(x)), pch=16)
+```
+
+```{r}
+# install.packages("pheatmap")
+library(pheatmap)
+pheatmap(x)
+```
+
+The heatmap is still pretty unintuitive to interpret due to the many dimensions. PCA analysis would solve this problem.
+
+## PCA to the rescue
+The main function in base R is 'prcomp()'.
+For this function, we will need to transpose our data so we analyze the foods, not the countries.
+
+```{r}
+# transpose our dataframe
+xt <- t(x)
+pca <- prcomp(xt)
+pca
+```
+
+We can see how well our PCs are doing
+```{r}
+summary(pca)
+```
+
+Let's do some plotting
+```{r}
+library(ggplot2)
+ggplot(pca$x) +
+  aes(PC1, PC2, label=rownames(pca$x)) +
+  geom_point(col=c("orange","red","skyblue", "darkgreen"))
+```
+
+Finally, let's plot the variable "loadings" to see which foods contributed the most/least to each PC
+```{r}
+pca$rotation
+ggplot(pca$rotation) +
+  aes(x = PC1, y = reorder(rownames(pca$rotation), PC1)) +
+  geom_col(fill="skyblue") +
+  xlab("PC1 Loading Score") + 
+  ylab("") +
+  theme_bw() +
+  theme(axis.text.y = element_text(size = 9))
+```
+
