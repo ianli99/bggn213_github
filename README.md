@@ -13,13 +13,13 @@ library(gitcreds)
 gitcreds_set()
 
 ## Contents
-- Class 5: [Data viz with ggplot](class05/class05.pdf)
-- Class 6: [R functions, CRAN, and Bioconductor](class06/lab06.pdf)
-- Class 7: [Machine Learning pt.1](class07/lab07.pdf)
-- Class 8: [Machine Learning pt.2](class08/lab08.pdf)
-- Class 9: [Structural Bioinformatics pt.1 (AlphaFold2)](class09/Lab09.pdf)
-- Class 10: [Halloween Candy Mini-Project](class10/Lab10.pdf)
-- Class 11: [Structure prediction with AlphaFold2 (Structural Bioinformatics pt.2)](class11/lab11.pdf)
-- Class 12: [Transcriptomics and the analysis of RNA-Seq data](class12/Lab12.pdf)]
-- Class 17: [Genome informatics](class17/Lab17.pdf)
-- Class 19: [Mini Project: Investigating Pertussis Resurgence](class19/Lab19.pdf)
+- Class 5: [Data viz with ggplot](class05/class05.md)
+- Class 6: [R functions, CRAN, and Bioconductor](class06/lab06.md)
+- Class 7: [Machine Learning pt.1](class07/lab07.md)
+- Class 8: [Machine Learning pt.2](class08/lab08.md)
+- Class 9: [Structural Bioinformatics pt.1 (AlphaFold2)](class09/Lab09.md)
+- Class 10: [Halloween Candy Mini-Project](class10/Lab10.md)
+- Class 11: [Structure prediction with AlphaFold2 (Structural Bioinformatics pt.2)](class11/lab11.md)
+- Class 12: [Transcriptomics and the analysis of RNA-Seq data](class12/Lab12.md)]
+- Class 17: [Genome informatics](class17/Lab17.md)
+- Class 19: [Mini Project: Investigating Pertussis Resurgence](class19/Lab19.md)
